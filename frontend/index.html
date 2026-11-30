@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>YOLOv8 COCO Object Counter</title>
+  <style>
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      max-width: 900px;
+      margin: 2rem auto;
+      padding: 0 1rem;
+      background: #0f172a;
+      color: #e2e8f0;
+    }
+    .card {
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 12px;
+      padding: 1.5rem;
+      margin-bottom: 1.5rem;
+    }
+    button {
+      background: #2563eb;
+      color: white;
+      border: none;
+      padding: 0.65rem 1.2rem;
+      border-radius: 8px;
+      cursor: pointer;
+      font-weight: 600;
+      margin-left: 0.5rem;
+    }
+    button:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: 2fr 1fr;
+      gap: 1.5rem;
+    }
+    @media (max-width: 720px) {
+      .grid { grid-template-columns: 1fr; }
+    }
+    img {
+      max-width: 100%;
+      border-radius: 8px;
+      display: block;
+    }
+    ul {
+      list-style: none;
+      padding: 0;
+      margin: 0;
+    }
+    li {
+      display: flex;
+      justify-content: space-between;
+      padding: 0.5rem 0;
+      border-bottom: 1px solid #334155;
+    }
+    .status {
+      margin-top: 0.75rem;
+      color: #94a3b8;
+      font-size: 0.9rem;
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>YOLOv8n COCO Object Counter</h1>
+    <p>Upload an image to detect COCO objects and count each class.</p>
+    <form id="uploadForm">
+      <input type="file" id="fileInput" accept="image/*" required />
+      <button type="submit" id="submitBtn">Run Detection</button>
+    </form>
+    <div class="status" id="status">First request after idle on Render free tier may take ~30–60s to wake up.</div>
+  </div>
+
+  <div class="grid" id="resultSection" style="display: none;">
+    <div class="card">
+      <h3>Annotated Image</h3>
+      <img id="resultImg" alt="Detected objects" />
+    </div>
+    <div class="card">
+      <h3>Object Counts (<span id="totalCount">0</span>)</h3>
+      <ul id="countsList"></ul>
+    </div>
+  </div>
+
+  <script>
+    const form = document.getElementById("uploadForm");
+    const fileInput = document.getElementById("fileInput");
+    const submitBtn = document.getElementById("submitBtn");
+    const statusEl = document.getElementById("status");
+    const resultSection = document.getElementById("resultSection");
+    const resultImg = document.getElementById("resultImg");
+    const countsList = document.getElementById("countsList");
+    const totalCount = document.getElementById("totalCount");
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const file = fileInput.files[0];
+      if (!file) return;
+
+      submitBtn.disabled = true;
+      statusEl.textContent = "Running inference...";
+
+      const formData = new FormData();
+      formData.append("file", file);
+
+      try {
+        const res = await fetch("/api/detect", { method: "POST", body: formData });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Detection failed");
+
+        resultImg.src = data.image_base64;
+        totalCount.textContent = data.total_objects;
+        countsList.innerHTML = "";
+
+        const entries = Object.entries(data.counts);
+        if (entries.length === 0) {
+          countsList.innerHTML = "<li><span>No objects detected</span><span>0</span></li>";
+        } else {
+          for (const [label, count] of entries) {
+            const li = document.createElement("li");
+            li.innerHTML = `<span>${label}</span><strong>${count}</strong>`;
+            countsList.appendChild(li);
+          }
+        }
+
+        resultSection.style.display = "grid";
+        statusEl.textContent = "Done.";
+      } catch (err) {
+        statusEl.textContent = `Error: ${err.message}`;
+      } finally {
+        submitBtn.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>
