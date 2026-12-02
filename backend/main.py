@@ -187,6 +187,7 @@ async def detect_objects(file: UploadFile = File(...)) -> Dict[str, Union[str, i
     blob = preprocess(img_bgr)
     outputs = session.run(None, {input_name: blob})
     annotated_bgr, counts, total_objects = postprocess_and_draw(img_bgr, outputs[0])
+    print("Test write:", cv2.imwrite("output/test_out.jpg", annotated_bgr))
 
     ok, enc_buf = cv2.imencode(".jpg", annotated_bgr, [int(cv2.IMWRITE_JPEG_QUALITY), 85])
     if not ok:
